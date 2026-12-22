@@ -38,8 +38,8 @@ const EventsScreen: React.FC = () => {
         apiService.getFamilyEvents(),
         apiService.getFamilyMembers(),
       ]);
-      setEvents(eventsResponse.data);
-      setMembers(membersResponse.data);
+      setEvents(eventsResponse);
+      setMembers(membersResponse);
     } catch (error) {
       console.error('Error loading events:', error);
       Alert.alert(
@@ -117,9 +117,14 @@ const EventsScreen: React.FC = () => {
     ? events.filter(event => event.eventType === selectedType)
     : events;
 
-  const sortedEvents = [...filteredEvents].sort((a, b) =>
-    new Date(b.eventDate).getTime() - new Date(a.eventDate).getTime()
-  );
+  const sortedEvents = [...filteredEvents].sort((a, b) => {
+    const dateA = a.eventDate ? Date.parse(a.eventDate) : Number.NaN;
+    const dateB = b.eventDate ? Date.parse(b.eventDate) : Number.NaN;
+
+    if (Number.isNaN(dateA)) return Number.isNaN(dateB) ? 0 : 1;
+    if (Number.isNaN(dateB)) return -1;
+    return dateB - dateA;
+  });
 
   const eventTypes = [...new Set(events.map(event => event.eventType))];
 
@@ -143,7 +148,7 @@ const EventsScreen: React.FC = () => {
             </View>
           </View>
           <Text style={styles.eventDate}>
-            {new Date(item.eventDate).toLocaleDateString()}
+            {item.eventDate ? new Date(item.eventDate).toLocaleDateString() : ''}
           </Text>
         </View>
 
@@ -153,18 +158,18 @@ const EventsScreen: React.FC = () => {
           </Paragraph>
         )}
 
-        {(item.location || item.notes) && (
+        {(item.eventLocation || item.eventDetails) && (
           <View style={styles.eventDetails}>
-            {item.location && (
+            {item.eventLocation && (
               <View style={styles.detailRow}>
                 <Text style={styles.detailLabel}>📍 Location:</Text>
-                <Text style={styles.detailValue}>{item.location}</Text>
+                <Text style={styles.detailValue}>{item.eventLocation}</Text>
               </View>
             )}
-            {item.notes && (
+            {item.eventDetails && (
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>📝 Notes:</Text>
-                <Text style={styles.detailValue}>{item.notes}</Text>
+                <Text style={styles.detailLabel}>📝 Details:</Text>
+                <Text style={styles.detailValue}>{item.eventDetails}</Text>
               </View>
             )}
           </View>

@@ -1,11 +1,9 @@
-import axios, { AxiosInstance, AxiosResponse } from 'axios';
+import axios, { AxiosInstance } from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   FamilyMember,
   FamilyRelationship,
   FamilyEvent,
-  ApiResponse,
-  PaginatedResponse
 } from '../models/types';
 
 class ApiService {
@@ -13,10 +11,8 @@ class ApiService {
   private baseURL: string;
 
   constructor() {
-    this.baseURL = __DEV__
-      // ? 'http://10.0.2.2:8080' // Android emulator localhost
-      ? 'https://0zh97rkk-8080.brs.devtunnels.ms/' // Android emulator localhost
-      : 'https://0zh97rkk-8080.brs.devtunnels.ms/'; // Replace with production URL
+    this.baseURL = process.env.EXPO_PUBLIC_API_URL?.trim()
+      || 'https://uzalwano-dev.zee-is.com/uzalwano-service/uzalo';
 
     this.api = axios.create({
       baseURL: this.baseURL,
@@ -57,13 +53,8 @@ class ApiService {
   }
 
   // Family Members API
-  async getFamilyMembers(params?: {
-    page?: number;
-    size?: number;
-    search?: string;
-    gender?: string;
-  }): Promise<PaginatedResponse<FamilyMember>> {
-    const response = await this.api.get('/api/family-members', { params });
+  async getFamilyMembers(): Promise<FamilyMember[]> {
+    const response = await this.api.get<FamilyMember[]>('/api/family-members');
     return response.data;
   }
 

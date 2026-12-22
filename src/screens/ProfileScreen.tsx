@@ -17,20 +17,9 @@ import {
   Button,
   Divider,
 } from 'react-native-paper';
-import { useNavigation } from '@react-navigation/native';
-import { StackNavigationProp } from '@react-navigation/stack';
 import i18n from '../i18n/i18n';
 
-type ProfileStackParamList = {
-  Profile: undefined;
-  Settings: undefined;
-  About: undefined;
-};
-
-type NavigationProp = StackNavigationProp<ProfileStackParamList>;
-
 const ProfileScreen: React.FC = () => {
-  const navigation = useNavigation<NavigationProp>();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [offlineMode, setOfflineMode] = useState(false);
   const [autoSync, setAutoSync] = useState(true);

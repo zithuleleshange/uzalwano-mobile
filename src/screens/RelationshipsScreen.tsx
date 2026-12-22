@@ -37,7 +37,7 @@ const RelationshipsScreen: React.FC = () => {
         apiService.getFamilyMembers(),
       ]);
       setRelationships(relationshipsResponse);
-      setMembers(membersResponse.data);
+      setMembers(membersResponse);
     } catch (error) {
       console.error('Error loading relationships:', error);
       Alert.alert(

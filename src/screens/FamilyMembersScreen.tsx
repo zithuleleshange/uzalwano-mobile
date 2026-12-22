@@ -45,7 +45,7 @@ const FamilyMembersScreen: React.FC = () => {
     try {
       setLoading(true);
       const response = await apiService.getFamilyMembers();
-      setMembers(response.data);
+      setMembers(response);
     } catch (error) {
       console.error('Error loading family members:', error);
       Alert.alert(

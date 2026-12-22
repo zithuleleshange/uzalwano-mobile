@@ -32,7 +32,11 @@ A React Native mobile application for the Uzalo family genealogy system, built w
    ```
 
 3. **Configure API endpoint:**
-   Update the API base URL in `src/services/ApiService.ts` to point to your backend server.
+   Set `EXPO_PUBLIC_API_URL` in `.env` to the backend base URL, preserving any service prefix and omitting the final `/api` route. For example:
+   ```env
+   EXPO_PUBLIC_API_URL=https://uzalwano-dev.zee-is.com/uzalwano-service/uzalo
+   ```
+   For a physical phone, use a backend host reachable from the phone, such as your computer's LAN IP or a current tunnel URL. The backend must be running and expose `/api/family-members`.
 
 4. **Start the development server:**
    ```bash
@@ -45,6 +49,8 @@ A React Native mobile application for the Uzalo family genealogy system, built w
 ```bash
 npx expo start
 ```
+
+Restart Expo after changing `.env` so the new API URL is bundled.
 
 This will start the Expo development server. You can then:
 - Press `i` to open iOS simulator (macOS only)

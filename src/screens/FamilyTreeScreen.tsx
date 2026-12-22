@@ -53,8 +53,8 @@ const FamilyTreeScreen: React.FC = () => {
         apiService.getFamilyMembers(),
         apiService.getFamilyRelationships(),
       ]);
-      setMembers(membersResponse.data);
-      setRelationships(relationshipsResponse.data);
+      setMembers(membersResponse);
+      setRelationships(relationshipsResponse);
     } catch (error) {
       console.error('Error loading family tree data:', error);
       Alert.alert(
@@ -109,7 +109,10 @@ const FamilyTreeScreen: React.FC = () => {
       const spouseId = spouseRelationship.personId === memberId
         ? spouseRelationship.relatedPersonId
         : spouseRelationship.personId;
-      node.spouse = members.find(m => m.id === spouseId);
+      const spouse = members.find(m => m.id === spouseId);
+      if (spouse) {
+        node.spouse = spouse;
+      }
     }
 
     // Find children
