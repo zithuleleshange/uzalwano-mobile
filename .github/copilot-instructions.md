@@ -17,7 +17,9 @@ The baseline `npx tsc --noEmit` currently reports existing errors in `src/screen
 - Bottom tabs are `FamilyMembers`, `FamilyTree`, `Relationships`, `Events`, and `Profile`.
 - `src/screens/FamilyMembersStack.tsx` adds a native stack for member list, member detail, and add-member routes.
 - Screen components are responsible for loading, local filtering/sorting, refresh state, and rendering. Shared cross-screen state has not been established; most screens call the API service directly.
-- `src/services/ApiService.ts` exports a singleton Axios client with the backend base URL, auth-token request interceptor, and 401 token cleanup. Update API behavior in this service rather than creating separate Axios instances in screens.
+- `src/services/ApiService.ts` exports a singleton Axios client with the backend base URL, an auth-token provider, and 401 session cleanup. Update API behavior in this service rather than creating separate Axios instances in screens.
+- `src/auth/AuthContext.tsx` handles Keycloak OIDC Authorization Code + PKCE, stores token bundles with Expo SecureStore, restores/refreshes sessions, and connects bearer-token handling to `ApiService`. Auth config is supplied through `EXPO_PUBLIC_OIDC_ISSUER` and `EXPO_PUBLIC_OIDC_CLIENT_ID`.
+- `src/auth/authorization.ts` reads Keycloak role claims and maps them to client-side UI permissions. These checks only control the interface; backend endpoints must enforce access and owner-level resource checks.
 - `src/models/types.ts` contains domain interfaces and navigation param lists. Keep API payloads and route params typed here.
 - `src/theme/theme.ts` defines React Native Paper light and dark themes.
 - `src/i18n/i18n.ts` uses `i18n-js` with English and partial Zulu dictionaries. Locale selection falls back to English.
@@ -25,7 +27,7 @@ The baseline `npx tsc --noEmit` currently reports existing errors in `src/screen
 ## API and data conventions
 
 - The API service methods are the only current backend integration layer. Calls use `/api/family-members`, `/api/family-relationships`, and `/api/family-events`.
-- The auth token is stored under `authToken` in AsyncStorage and is attached as `Authorization: Bearer <token>` when present.
+- OAuth tokens are stored in Expo SecureStore and attached as `Authorization: Bearer <token>` by the API service. Do not move credentials or refresh tokens to AsyncStorage.
 - Response shapes are not uniform:
   - Member lists return `FamilyMember[]`.
   - Relationship and event list methods return `FamilyRelationship[]` and `FamilyEvent[]`.

@@ -21,11 +21,13 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FamilyMember, FamilyMembersStackParamList } from '../models/types';
 import { apiService } from '../services/ApiService';
 import i18n from '../i18n/i18n';
+import { useAuth } from '../auth/AuthContext';
 
 type NavigationProp = NativeStackNavigationProp<FamilyMembersStackParamList, 'FamilyMembersList'>;
 
 const FamilyMembersScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
+  const { can } = useAuth();
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [filteredMembers, setFilteredMembers] = useState<FamilyMember[]>([]);
   const [loading, setLoading] = useState(true);
@@ -189,11 +191,13 @@ const FamilyMembersScreen: React.FC = () => {
         contentContainerStyle={filteredMembers?.length === 0 ? styles.emptyList : undefined}
       />
 
-      <FAB
-        icon="plus"
-        onPress={handleAddMember}
-        style={styles.fab}
-      />
+      {can('members:manage') || can('family:create-own') ? (
+        <FAB
+          icon="plus"
+          onPress={handleAddMember}
+          style={styles.fab}
+        />
+      ) : null}
     </View>
   );
 };

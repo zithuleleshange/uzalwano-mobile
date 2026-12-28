@@ -18,8 +18,10 @@ import {
   Divider,
 } from 'react-native-paper';
 import i18n from '../i18n/i18n';
+import { useAuth } from '../auth/AuthContext';
 
 const ProfileScreen: React.FC = () => {
+  const { signOut, displayName, email, roles } = useAuth();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [offlineMode, setOfflineMode] = useState(false);
   const [autoSync, setAutoSync] = useState(true);
@@ -34,8 +36,12 @@ const ProfileScreen: React.FC = () => {
           text: i18n.t('profile.logout'),
           style: 'destructive',
           onPress: () => {
-            // TODO: Implement logout logic
-            Alert.alert('Logged out', 'You have been logged out successfully.');
+            void signOut().catch(error => {
+              Alert.alert(
+                i18n.t('errors.error'),
+                error instanceof Error ? error.message : i18n.t('auth.signOutFailed')
+              );
+            });
           },
         },
       ]
@@ -90,8 +96,11 @@ const ProfileScreen: React.FC = () => {
         <Card.Content style={styles.profileContent}>
           <Avatar.Text size={80} label="U" style={styles.avatar} />
           <View style={styles.profileInfo}>
-            <Title style={styles.userName}>Uzalo User</Title>
-            <Paragraph style={styles.userEmail}>user@uzalwano.com</Paragraph>
+            <Title style={styles.userName}>{displayName ?? i18n.t('profile.user')}</Title>
+            {email ? <Paragraph style={styles.userEmail}>{email}</Paragraph> : null}
+            {roles.length > 0 ? (
+              <Text style={styles.memberCount}>{roles.join(', ')}</Text>
+            ) : null}
             <Text style={styles.memberCount}>12 Family Members</Text>
           </View>
         </Card.Content>

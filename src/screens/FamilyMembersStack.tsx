@@ -5,27 +5,38 @@ import AddFamilyMemberScreen from './AddFamilyMemberScreen';
 import FamilyMemberDetailScreen from './FamilyMemberDetailScreen';
 import { FamilyMembersStackParamList } from '../models/types';
 import i18n from '../i18n/i18n';
+import { useAuth } from '../auth/AuthContext';
 
 const Stack = createNativeStackNavigator<FamilyMembersStackParamList>();
 
 const FamilyMembersStack: React.FC = () => (
-  <Stack.Navigator>
-    <Stack.Screen
-      name="FamilyMembersList"
-      component={FamilyMembersScreen}
-      options={{ title: i18n.t('familyMembers.title') }}
-    />
-    <Stack.Screen
-      name="AddFamilyMember"
-      component={AddFamilyMemberScreen}
-      options={{ title: i18n.t('familyMembers.addMember') }}
-    />
-    <Stack.Screen
-      name="FamilyMemberDetail"
-      component={FamilyMemberDetailScreen}
-      options={{ title: i18n.t('familyMembers.title') }}
-    />
-  </Stack.Navigator>
+  <FamilyMembersNavigator />
 );
+
+const FamilyMembersNavigator: React.FC = () => {
+  const { can } = useAuth();
+
+  return (
+    <Stack.Navigator>
+      <Stack.Screen
+        name="FamilyMembersList"
+        component={FamilyMembersScreen}
+        options={{ title: i18n.t('familyMembers.title') }}
+      />
+      {can('members:manage') || can('family:create-own') ? (
+        <Stack.Screen
+          name="AddFamilyMember"
+          component={AddFamilyMemberScreen}
+          options={{ title: i18n.t('familyMembers.addMember') }}
+        />
+      ) : null}
+      <Stack.Screen
+        name="FamilyMemberDetail"
+        component={FamilyMemberDetailScreen}
+        options={{ title: i18n.t('familyMembers.title') }}
+      />
+    </Stack.Navigator>
+  );
+};
 
 export default FamilyMembersStack;

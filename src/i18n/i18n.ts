@@ -103,6 +103,7 @@ const en = {
   // Profile
   profile: {
     title: 'Profile',
+    user: 'Uzalo User',
     settings: 'Settings',
     notifications: 'Notifications',
     notificationsDesc: 'Receive notifications for family updates',
@@ -130,6 +131,21 @@ const en = {
     shareApp: 'Share App',
     logout: 'Logout',
     logoutConfirm: 'Are you sure you want to log out?',
+  },
+
+  // Authentication
+  auth: {
+    signIn: 'Sign in with Keycloak',
+    signInDescription: 'Sign in to access your family history.',
+    configurationRequired: 'Configure EXPO_PUBLIC_OIDC_ISSUER and EXPO_PUBLIC_OIDC_CLIENT_ID to enable sign-in.',
+    secureStoreUnavailable: 'Secure token storage is unavailable in this app build. Install a development build with the current Expo SecureStore module; OAuth tokens are not stored insecurely.',
+    discoveryFailed: 'Could not connect to the identity provider.',
+    sessionRestoreFailed: 'Could not restore the saved sign-in session.',
+    signInFailed: 'Sign-in failed. Please try again.',
+    signOutFailed: 'Could not complete sign out.',
+    notReady: 'The identity provider is not ready yet.',
+    redirectUri: 'Register this redirect URI in Keycloak:',
+    webSessionNote: 'For security, web sign-in tokens stay in memory and are cleared when this page reloads.',
   },
 
   // Errors

@@ -38,7 +38,18 @@ A React Native mobile application for the Uzalo family genealogy system, built w
    ```
    For a physical phone, use a backend host reachable from the phone, such as your computer's LAN IP or a current tunnel URL. The backend must be running and expose `/api/family-members`.
 
-4. **Start the development server:**
+4. **Configure Keycloak sign-in:**
+   Copy `.env.example` to `.env` and set `EXPO_PUBLIC_OIDC_ISSUER` to the Keycloak realm issuer URL and `EXPO_PUBLIC_OIDC_CLIENT_ID` to the public mobile client ID. Do not add a client secret to the app.
+
+   Configure the Keycloak client as a public client with Authorization Code flow and PKCE (S256), allow the redirect URI shown on the sign-in screen, and include the `viewer`, `owner`, `editor`, and `admin` roles in the access token.
+
+   OAuth token storage requires a native app built with the installed Expo SDK and SecureStore version; Expo Go may not include a compatible native module. On macOS with Xcode, build/install the development app with `npx expo run:ios --device`, then start Metro with `npx expo start --dev-client`. The app scheme is `uzalwano`; register the redirect URI displayed on the sign-in screen.
+
+   The app reads roles from Keycloak's `realm_access.roles` and `resource_access.*.roles` claims. It hides member creation for viewers. The API remains responsible for enforcing every permission and for restricting owners to their own records; client-side role checks are only a UI convenience.
+
+   On web, tokens are held in memory only and are cleared when the page reloads; users must sign in again. Native apps use Expo SecureStore.
+
+5. **Start the development server:**
    ```bash
    npx expo start
    ```
@@ -100,7 +111,8 @@ src/
 - **Axios**: HTTP client for API calls
 - **i18n-js**: Internationalization
 - **React Native SVG**: Vector graphics for family tree
-- **AsyncStorage**: Local data persistence
+- **Expo SecureStore**: Encrypted local storage for OAuth tokens
+- **Expo AuthSession**: OpenID Connect sign-in with PKCE
 
 ## API Integration
 

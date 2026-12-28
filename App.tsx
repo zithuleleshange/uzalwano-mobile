@@ -1,28 +1,51 @@
 import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Provider as PaperProvider } from 'react-native-paper';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator } from 'react-native-paper';
+import { View, StyleSheet } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 
-// Import screens
 import FamilyMembersStack from './src/screens/FamilyMembersStack';
 import FamilyTreeScreen from './src/screens/FamilyTreeScreen';
 import RelationshipsScreen from './src/screens/RelationshipsScreen';
 import EventsScreen from './src/screens/EventsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
-
-// Import theme and i18n
+import SignInScreen from './src/screens/SignInScreen';
+import { AuthProvider, useAuth } from './src/auth/AuthContext';
 import { theme } from './src/theme/theme';
 import i18n from './src/i18n/i18n';
+import { RootTabParamList } from './src/models/types';
 
-const Tab = createBottomTabNavigator();
+WebBrowser.maybeCompleteAuthSession();
+
+const Tab = createBottomTabNavigator<RootTabParamList>();
+const AuthStack = createNativeStackNavigator<{ SignIn: undefined }>();
 
 export default function App() {
   return (
     <PaperProvider theme={theme}>
-      <NavigationContainer>
-        <StatusBar style="auto" />
+      <AuthProvider>
+        <AppNavigation />
+      </AuthProvider>
+    </PaperProvider>
+  );
+}
+
+function AppNavigation() {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  return (
+    <NavigationContainer>
+      <StatusBar style="auto" />
+      {isLoading ? (
+        <View style={styles.loading}>
+          <ActivityIndicator size="large" />
+        </View>
+      ) : isAuthenticated ? (
         <Tab.Navigator
           screenOptions={({ route }) => ({
             tabBarIcon: ({ focused, color, size }) => {
@@ -44,13 +67,9 @@ export default function App() {
             },
             tabBarActiveTintColor: theme.colors.primary,
             tabBarInactiveTintColor: 'gray',
-            headerStyle: {
-              backgroundColor: theme.colors.primary,
-            },
+            headerStyle: { backgroundColor: theme.colors.primary },
             headerTintColor: '#fff',
-            headerTitleStyle: {
-              fontWeight: 'bold',
-            },
+            headerTitleStyle: { fontWeight: 'bold' },
           })}
         >
           <Tab.Screen
@@ -79,7 +98,23 @@ export default function App() {
             options={{ title: i18n.t('navigation.profile') }}
           />
         </Tab.Navigator>
-      </NavigationContainer>
-    </PaperProvider>
+      ) : (
+        <AuthStack.Navigator>
+          <AuthStack.Screen
+            name="SignIn"
+            component={SignInScreen}
+            options={{ headerShown: false }}
+          />
+        </AuthStack.Navigator>
+      )}
+    </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

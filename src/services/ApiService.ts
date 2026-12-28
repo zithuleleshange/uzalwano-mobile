@@ -1,5 +1,4 @@
 import axios, { AxiosInstance } from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   FamilyMember,
   FamilyRelationship,
@@ -9,6 +8,8 @@ import {
 class ApiService {
   private readonly api: AxiosInstance;
   private baseURL: string;
+  private accessTokenProvider: (() => Promise<string | null>) | null = null;
+  private unauthorizedHandler: (() => void) | null = null;
 
   constructor() {
     this.baseURL = process.env.EXPO_PUBLIC_API_URL?.trim()
@@ -29,8 +30,7 @@ class ApiService {
     // Request interceptor for authentication
     this.api.interceptors.request.use(
       async (config) => {
-        // Add auth token if available
-        const token = await AsyncStorage.getItem('authToken');
+        const token = await this.accessTokenProvider?.();
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
@@ -44,8 +44,7 @@ class ApiService {
       (response) => response,
       (error) => {
         if (error.response?.status === 401) {
-          // Handle unauthorized access
-          AsyncStorage.removeItem('authToken');
+          this.unauthorizedHandler?.();
         }
         return Promise.reject(error);
       }
@@ -173,6 +172,14 @@ class ApiService {
 
   getBaseURL(): string {
     return this.baseURL;
+  }
+
+  setAuthHandlers(
+    accessTokenProvider: (() => Promise<string | null>) | null,
+    unauthorizedHandler: (() => void) | null
+  ) {
+    this.accessTokenProvider = accessTokenProvider;
+    this.unauthorizedHandler = unauthorizedHandler;
   }
 }
 

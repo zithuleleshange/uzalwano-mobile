@@ -3,6 +3,7 @@
     "name": "Uzalwano",
     "slug": "uzalwano-mobile",
     "version": "1.0.0",
+    "scheme": "uzalwano",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -35,7 +36,10 @@
     "plugins": [
       "expo-localization",
       "expo-sqlite",
-      "expo-font"
+      "expo-font",
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-sharing"
     ]
   }
 }
