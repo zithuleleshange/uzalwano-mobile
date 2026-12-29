@@ -4,7 +4,7 @@ import {
   FlatList,
   StyleSheet,
   RefreshControl,
-  Alert,
+  ScrollView,
 } from 'react-native';
 import {
   Card,
@@ -15,17 +15,43 @@ import {
   ActivityIndicator,
   Text,
   Avatar,
+  Button,
+  Dialog,
+  IconButton,
+  Menu,
+  Portal,
+  TextInput,
 } from 'react-native-paper';
 import { FamilyEvent, FamilyMember } from '../models/types';
 import { apiService } from '../services/ApiService';
 import i18n from '../i18n/i18n';
+import { useAuth } from '../auth/AuthContext';
+import { isValidIsoDate } from '../utils/dateValidation';
+import { confirmDestructiveAction, showMessage } from '../utils/alerts';
+
+const eventTypes = [
+  'BIRTH', 'DEATH', 'MARRIAGE', 'DIVORCE', 'GRADUATION',
+  'CAREER_START', 'CAREER_END', 'MOVE', 'ILLNESS', 'RECOVERY', 'OTHER',
+];
 
 const EventsScreen: React.FC = () => {
+  const { can } = useAuth();
   const [events, setEvents] = useState<FamilyEvent[]>([]);
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [formVisible, setFormVisible] = useState(false);
+  const [editing, setEditing] = useState<FamilyEvent | null>(null);
+  const [familyMemberId, setFamilyMemberId] = useState<number | null>(null);
+  const [eventType, setEventType] = useState('OTHER');
+  const [eventDate, setEventDate] = useState('');
+  const [eventLocation, setEventLocation] = useState('');
+  const [description, setDescription] = useState('');
+  const [eventDetails, setEventDetails] = useState('');
+  const [openMenu, setOpenMenu] = useState<'member' | 'type' | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   useEffect(() => {
     loadData();
@@ -42,7 +68,7 @@ const EventsScreen: React.FC = () => {
       setMembers(membersResponse);
     } catch (error) {
       console.error('Error loading events:', error);
-      Alert.alert(
+      showMessage(
         i18n.t('errors.error'),
         i18n.t('errors.networkError')
       );
@@ -113,6 +139,78 @@ const EventsScreen: React.FC = () => {
     return icons[type] || 'calendar-outline';
   };
 
+  const openForm = (event?: FamilyEvent) => {
+    setEditing(event ?? null);
+    setFamilyMemberId(event?.familyMemberId ?? members[0]?.id ?? null);
+    setEventType(event?.eventType ?? 'OTHER');
+    setEventDate(event?.eventDate ?? '');
+    setEventLocation(event?.eventLocation ?? '');
+    setDescription(event?.description ?? '');
+    setEventDetails(event?.eventDetails ?? '');
+    setFormVisible(true);
+  };
+
+  const closeForm = () => {
+    setFormVisible(false);
+    setOpenMenu(null);
+  };
+
+  const saveEvent = async () => {
+    if (familyMemberId === null) {
+      showMessage(i18n.t('errors.error'), 'Select a family member for this event.');
+      return;
+    }
+    if (!isValidIsoDate(eventDate)) {
+      showMessage(i18n.t('errors.validationError'), 'Enter the event date using YYYY-MM-DD.');
+      return;
+    }
+
+    const payload: Omit<FamilyEvent, 'id'> = {
+      familyMemberId,
+      eventType,
+      ...(eventDate.trim() ? { eventDate: eventDate.trim() } : {}),
+      ...(eventLocation.trim() ? { eventLocation: eventLocation.trim() } : {}),
+      ...(description.trim() ? { description: description.trim() } : {}),
+      ...(eventDetails.trim() ? { eventDetails: eventDetails.trim() } : {}),
+    };
+
+    try {
+      setSaving(true);
+      if (editing?.id === undefined) {
+        await apiService.createEvent(payload);
+      } else {
+        await apiService.updateEvent(editing.id, payload);
+      }
+      closeForm();
+      await loadData();
+    } catch (error) {
+      console.error('Error saving family event:', error);
+      showMessage(i18n.t('errors.error'), i18n.t('errors.networkError'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmDelete = (event: FamilyEvent) => {
+    if (event.id === undefined) return;
+    confirmDestructiveAction(
+      i18n.t('common.delete'),
+      'Delete this family event?',
+      i18n.t('common.delete'),
+      i18n.t('common.cancel'),
+      () => {
+        setDeletingId(event.id!);
+        void apiService.deleteEvent(event.id!)
+          .then(loadData)
+          .catch(error => {
+            console.error('Error deleting family event:', error);
+            showMessage(i18n.t('errors.error'), i18n.t('errors.networkError'));
+          })
+          .finally(() => setDeletingId(null));
+      }
+    );
+  };
+
   const filteredEvents = selectedType
     ? events.filter(event => event.eventType === selectedType)
     : events;
@@ -151,6 +249,23 @@ const EventsScreen: React.FC = () => {
             {item.eventDate ? new Date(item.eventDate).toLocaleDateString() : ''}
           </Text>
         </View>
+        {can('events:manage') ? (
+          <View style={styles.eventActions}>
+            <IconButton
+              icon="pencil"
+              size={18}
+              onPress={() => openForm(item)}
+              accessibilityLabel={i18n.t('common.edit')}
+            />
+            <IconButton
+              icon="delete"
+              size={18}
+              disabled={deletingId === item.id}
+              onPress={() => confirmDelete(item)}
+              accessibilityLabel={i18n.t('common.delete')}
+            />
+          </View>
+        ) : null}
 
         {item.description && (
           <Paragraph style={styles.eventDescription}>
@@ -238,9 +353,74 @@ const EventsScreen: React.FC = () => {
 
       <FAB
         icon="plus"
-        onPress={() => Alert.alert('Add Event', 'Event creation coming soon!')}
+        onPress={() => openForm()}
         style={styles.fab}
+        visible={can('events:manage')}
       />
+
+      <Portal>
+        <Dialog visible={formVisible} onDismiss={closeForm}>
+          <Dialog.Title>{editing ? i18n.t('common.edit') : i18n.t('events.addEvent')}</Dialog.Title>
+          <Dialog.ScrollArea style={styles.dialogScroll}>
+            <ScrollView>
+              <Text style={styles.formLabel}>{i18n.t('relationships.person')}</Text>
+              <Menu
+                visible={openMenu === 'member'}
+                onDismiss={() => setOpenMenu(null)}
+                anchor={
+                  <Button mode="outlined" onPress={() => setOpenMenu('member')}>
+                    {getMemberName(familyMemberId ?? 0)}
+                  </Button>
+                }
+              >
+                {members.map(member => (
+                  <Menu.Item
+                    key={member.id}
+                    title={`${member.firstName} ${member.lastName}`}
+                    onPress={() => {
+                      setFamilyMemberId(member.id ?? null);
+                      setOpenMenu(null);
+                    }}
+                  />
+                ))}
+              </Menu>
+
+              <Text style={styles.formLabel}>{i18n.t('events.eventType')}</Text>
+              <Menu
+                visible={openMenu === 'type'}
+                onDismiss={() => setOpenMenu(null)}
+                anchor={
+                  <Button mode="outlined" onPress={() => setOpenMenu('type')}>
+                    {getEventTypeLabel(eventType)}
+                  </Button>
+                }
+              >
+                {eventTypes.map(type => (
+                  <Menu.Item
+                    key={type}
+                    title={getEventTypeLabel(type)}
+                    onPress={() => {
+                      setEventType(type);
+                      setOpenMenu(null);
+                    }}
+                  />
+                ))}
+              </Menu>
+
+              <TextInput label="Event date (YYYY-MM-DD)" value={eventDate} onChangeText={setEventDate} mode="outlined" style={styles.formInput} />
+              <TextInput label={i18n.t('events.eventLocation')} value={eventLocation} onChangeText={setEventLocation} mode="outlined" style={styles.formInput} />
+              <TextInput label={i18n.t('events.description')} value={description} onChangeText={setDescription} mode="outlined" multiline style={styles.formInput} />
+              <TextInput label="Details" value={eventDetails} onChangeText={setEventDetails} mode="outlined" multiline style={styles.formInput} />
+            </ScrollView>
+          </Dialog.ScrollArea>
+          <Dialog.Actions>
+            <Button onPress={closeForm}>{i18n.t('common.cancel')}</Button>
+            <Button onPress={() => void saveEvent()} loading={saving} disabled={saving || members.length === 0}>
+              {i18n.t('common.save')}
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
     </View>
   );
 };
@@ -293,6 +473,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     marginBottom: 8,
+  },
+  eventActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: -12,
+    marginBottom: -8,
   },
   eventTypeContainer: {
     flexDirection: 'row',
@@ -365,6 +551,16 @@ const styles = StyleSheet.create({
     margin: 16,
     right: 0,
     bottom: 0,
+  },
+  dialogScroll: {
+    maxHeight: 520,
+  },
+  formLabel: {
+    marginTop: 12,
+    marginBottom: 6,
+  },
+  formInput: {
+    marginTop: 12,
   },
 });
 

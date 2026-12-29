@@ -11,6 +11,7 @@ const en = {
     add: 'Add',
     search: 'Search',
     loading: 'Loading...',
+    retry: 'Retry',
     error: 'Error',
     success: 'Success',
     confirm: 'Confirm',

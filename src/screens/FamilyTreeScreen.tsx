@@ -4,7 +4,6 @@ import {
   StyleSheet,
   ScrollView,
   Dimensions,
-  Alert,
 } from 'react-native';
 import {
   Card,
@@ -14,10 +13,12 @@ import {
   Text,
   Chip,
 } from 'react-native-paper';
-import Svg, { Circle, Line, Text as SvgText, Rect } from 'react-native-svg';
+import Svg, { Line, Text as SvgText, Rect } from 'react-native-svg';
 import { FamilyMember, FamilyRelationship } from '../models/types';
 import { apiService } from '../services/ApiService';
 import i18n from '../i18n/i18n';
+import { showMessage } from '../utils/alerts';
+import { shareText } from '../utils/sharing';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -35,14 +36,17 @@ const FamilyTreeScreen: React.FC = () => {
   const [relationships, setRelationships] = useState<FamilyRelationship[]>([]);
   const [treeData, setTreeData] = useState<TreeNode[]>([]);
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
+  const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
     loadData();
   }, []);
 
   useEffect(() => {
-    if (members.length > 0 && relationships.length > 0) {
+    if (members.length > 0) {
       buildFamilyTree();
+    } else {
+      setTreeData([]);
     }
   }, [members, relationships]);
 
@@ -57,7 +61,7 @@ const FamilyTreeScreen: React.FC = () => {
       setRelationships(relationshipsResponse);
     } catch (error) {
       console.error('Error loading family tree data:', error);
-      Alert.alert(
+      showMessage(
         i18n.t('errors.error'),
         i18n.t('errors.networkError')
       );
@@ -68,7 +72,8 @@ const FamilyTreeScreen: React.FC = () => {
 
   const buildFamilyTree = () => {
     // Find root members (those without parents)
-    const rootMembers = findRootMembers();
+    const roots = findRootMembers();
+    const rootMembers = roots.length > 0 ? roots : members.slice(0, 1);
 
     // Build tree structure
     const tree: TreeNode[] = rootMembers.map((member, index) => ({
@@ -80,7 +85,7 @@ const FamilyTreeScreen: React.FC = () => {
 
     // Add children and spouses
     tree.forEach(node => {
-      addChildrenAndSpouse(node, 1);
+      addChildrenAndSpouse(node, 1, new Set<number>());
     });
 
     setTreeData(tree);
@@ -96,8 +101,15 @@ const FamilyTreeScreen: React.FC = () => {
     return members.filter(member => !childIds.has(member.id!));
   };
 
-  const addChildrenAndSpouse = (node: TreeNode, level: number) => {
+  const addChildrenAndSpouse = (
+    node: TreeNode,
+    level: number,
+    ancestors: Set<number>
+  ) => {
     const memberId = node.member.id!;
+    if (ancestors.has(memberId)) return;
+    const path = new Set(ancestors);
+    path.add(memberId);
 
     // Find spouse
     const spouseRelationship = relationships.find(rel =>
@@ -136,7 +148,7 @@ const FamilyTreeScreen: React.FC = () => {
         children: [],
       };
 
-      addChildrenAndSpouse(childNode, level + 1);
+      addChildrenAndSpouse(childNode, level + 1, path);
       return childNode;
     }).filter(Boolean) as TreeNode[];
   };
@@ -258,7 +270,7 @@ const FamilyTreeScreen: React.FC = () => {
   };
 
   const getTreeDimensions = () => {
-    if (treeData.length === 0) return { width: screenWidth, height: 400 };
+    if (treeData.length === 0) return { width: screenWidth, height: 400, viewBoxX: 0 };
 
     let minX = Infinity, maxX = -Infinity, maxY = 0;
 
@@ -281,7 +293,37 @@ const FamilyTreeScreen: React.FC = () => {
     return {
       width: Math.max(screenWidth, maxX - minX + 80),
       height: Math.max(400, maxY + 100),
+      viewBoxX: minX - 40,
     };
+  };
+
+  const shareTree = async () => {
+    if (treeData.length === 0) {
+      showMessage(i18n.t('errors.error'), 'There is no family tree data to share.');
+      return;
+    }
+
+    const lines: string[] = ['Uzalwano family tree'];
+    const appendNode = (node: TreeNode, depth: number, visited: Set<number>) => {
+      const id = node.member.id!;
+      if (visited.has(id)) return;
+      visited.add(id);
+      const indent = '  '.repeat(depth);
+      lines.push(`${indent}${node.member.firstName} ${node.member.lastName}`);
+      if (node.spouse) {
+        lines.push(`${indent}  Spouse: ${node.spouse.firstName} ${node.spouse.lastName}`);
+        if (node.spouse.id !== undefined) visited.add(node.spouse.id);
+      }
+      node.children.forEach(child => appendNode(child, depth + 1, visited));
+    };
+    treeData.forEach(node => appendNode(node, 0, new Set<number>()));
+
+    try {
+      await shareText('Uzalwano family tree', lines.join('\n'));
+    } catch (error) {
+      console.error('Error sharing family tree:', error);
+      showMessage(i18n.t('errors.error'), i18n.t('errors.networkError'));
+    }
   };
 
   if (loading) {
@@ -293,20 +335,35 @@ const FamilyTreeScreen: React.FC = () => {
     );
   }
 
-  const { width: treeWidth, height: treeHeight } = getTreeDimensions();
+  const { width: treeWidth, height: treeHeight, viewBoxX } = getTreeDimensions();
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <Title style={styles.title}>{i18n.t('familyTree.title')}</Title>
         <View style={styles.controls}>
-          <Chip icon="magnify-plus" onPress={() => {}} style={styles.controlChip}>
+          <Chip
+            icon="magnify-plus"
+            onPress={() => setZoom(current => Math.min(2.5, current * 1.2))}
+            style={styles.controlChip}
+          >
             {i18n.t('familyTree.zoomIn')}
           </Chip>
-          <Chip icon="magnify-minus" onPress={() => {}} style={styles.controlChip}>
+          <Chip
+            icon="magnify-minus"
+            onPress={() => setZoom(current => Math.max(0.5, current / 1.2))}
+            style={styles.controlChip}
+          >
             {i18n.t('familyTree.zoomOut')}
           </Chip>
-          <Chip icon="refresh" onPress={loadData} style={styles.controlChip}>
+          <Chip
+            icon="refresh"
+            onPress={() => {
+              setZoom(1);
+              void loadData();
+            }}
+            style={styles.controlChip}
+          >
             {i18n.t('familyTree.reset')}
           </Chip>
         </View>
@@ -318,7 +375,12 @@ const FamilyTreeScreen: React.FC = () => {
         contentContainerStyle={styles.scrollContainer}
       >
         <ScrollView showsVerticalScrollIndicator={false}>
-          <Svg width={treeWidth} height={treeHeight} style={styles.treeContainer}>
+          <Svg
+            width={treeWidth * zoom}
+            height={treeHeight * zoom}
+            viewBox={`${viewBoxX} 0 ${treeWidth} ${treeHeight}`}
+            style={styles.treeContainer}
+          >
             {treeData.map((node, index) => renderTreeNode(node, index))}
           </Svg>
         </ScrollView>
@@ -340,7 +402,7 @@ const FamilyTreeScreen: React.FC = () => {
 
       <FAB
         icon="share-variant"
-        onPress={() => Alert.alert('Share', 'Family tree sharing coming soon!')}
+        onPress={() => void shareTree()}
         style={styles.fab}
       />
     </View>

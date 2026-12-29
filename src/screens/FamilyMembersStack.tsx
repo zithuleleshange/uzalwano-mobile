@@ -30,6 +30,13 @@ const FamilyMembersNavigator: React.FC = () => {
           options={{ title: i18n.t('familyMembers.addMember') }}
         />
       ) : null}
+      {can('members:manage') || can('family:update-own') ? (
+        <Stack.Screen
+          name="EditFamilyMember"
+          component={AddFamilyMemberScreen}
+          options={{ title: i18n.t('familyMembers.editMember') }}
+        />
+      ) : null}
       <Stack.Screen
         name="FamilyMemberDetail"
         component={FamilyMemberDetailScreen}

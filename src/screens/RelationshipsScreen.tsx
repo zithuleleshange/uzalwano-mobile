@@ -4,7 +4,7 @@ import {
   FlatList,
   StyleSheet,
   RefreshControl,
-  Alert,
+  ScrollView,
 } from 'react-native';
 import {
   Card,
@@ -14,16 +14,44 @@ import {
   Chip,
   ActivityIndicator,
   Text,
+  Button,
+  Dialog,
+  IconButton,
+  Menu,
+  Portal,
+  Switch,
+  TextInput,
 } from 'react-native-paper';
 import { FamilyRelationship, FamilyMember } from '../models/types';
 import { apiService } from '../services/ApiService';
 import i18n from '../i18n/i18n';
+import { useAuth } from '../auth/AuthContext';
+import { isValidIsoDate } from '../utils/dateValidation';
+import { confirmDestructiveAction, showMessage } from '../utils/alerts';
+
+const relationshipTypes = [
+  'PARENT', 'CHILD', 'SPOUSE', 'SIBLING', 'GRANDPARENT',
+  'GRANDCHILD', 'AUNT', 'UNCLE', 'COUSIN',
+];
 
 const RelationshipsScreen: React.FC = () => {
+  const { can } = useAuth();
   const [relationships, setRelationships] = useState<FamilyRelationship[]>([]);
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [formVisible, setFormVisible] = useState(false);
+  const [editing, setEditing] = useState<FamilyRelationship | null>(null);
+  const [personId, setPersonId] = useState<number | null>(null);
+  const [relatedPersonId, setRelatedPersonId] = useState<number | null>(null);
+  const [relationshipType, setRelationshipType] = useState('PARENT');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [notes, setNotes] = useState('');
+  const [isValidated, setIsValidated] = useState(false);
+  const [openMenu, setOpenMenu] = useState<'person' | 'related' | 'type' | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   useEffect(() => {
     loadData();
@@ -40,7 +68,7 @@ const RelationshipsScreen: React.FC = () => {
       setMembers(membersResponse);
     } catch (error) {
       console.error('Error loading relationships:', error);
-      Alert.alert(
+      showMessage(
         i18n.t('errors.error'),
         i18n.t('errors.networkError')
       );
@@ -75,13 +103,106 @@ const RelationshipsScreen: React.FC = () => {
     return labels[type] || type;
   };
 
+  const openForm = (relationship?: FamilyRelationship) => {
+    setEditing(relationship ?? null);
+    setPersonId(relationship?.personId ?? members[0]?.id ?? null);
+    setRelatedPersonId(
+      relationship?.relatedPersonId
+      ?? members.find(member => member.id !== members[0]?.id)?.id
+      ?? null
+    );
+    setRelationshipType(relationship?.relationshipType ?? 'PARENT');
+    setStartDate(relationship?.startDate ?? '');
+    setEndDate(relationship?.endDate ?? '');
+    setNotes(relationship?.notes ?? '');
+    setIsValidated(relationship?.isValidated ?? false);
+    setFormVisible(true);
+  };
+
+  const closeForm = () => {
+    setFormVisible(false);
+    setOpenMenu(null);
+  };
+
+  const saveRelationship = async () => {
+    if (personId === null || relatedPersonId === null || personId === relatedPersonId) {
+      showMessage(i18n.t('errors.error'), 'Select two different family members.');
+      return;
+    }
+    if (!isValidIsoDate(startDate) || !isValidIsoDate(endDate)) {
+      showMessage(i18n.t('errors.validationError'), 'Enter dates using YYYY-MM-DD.');
+      return;
+    }
+
+    const payload: Omit<FamilyRelationship, 'id'> = {
+      personId,
+      relatedPersonId,
+      relationshipType,
+      isValidated,
+      ...(startDate.trim() ? { startDate: startDate.trim() } : {}),
+      ...(endDate.trim() ? { endDate: endDate.trim() } : {}),
+      ...(notes.trim() ? { notes: notes.trim() } : {}),
+    };
+
+    try {
+      setSaving(true);
+      if (editing?.id === undefined) {
+        await apiService.createRelationship(payload);
+      } else {
+        await apiService.updateRelationship(editing.id, payload);
+      }
+      closeForm();
+      await loadData();
+    } catch (error) {
+      console.error('Error saving family relationship:', error);
+      showMessage(i18n.t('errors.error'), i18n.t('errors.networkError'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmDelete = (relationship: FamilyRelationship) => {
+    if (relationship.id === undefined) return;
+    confirmDestructiveAction(
+      i18n.t('common.delete'),
+      'Delete this relationship?',
+      i18n.t('common.delete'),
+      i18n.t('common.cancel'),
+      () => {
+        setDeletingId(relationship.id!);
+        void apiService.deleteRelationship(relationship.id!)
+          .then(loadData)
+          .catch(error => {
+            console.error('Error deleting family relationship:', error);
+            showMessage(i18n.t('errors.error'), i18n.t('errors.networkError'));
+          })
+          .finally(() => setDeletingId(null));
+      }
+    );
+  };
+
   const renderRelationshipCard = ({ item }: { item: FamilyRelationship }) => (
     <Card style={styles.card}>
       <Card.Content>
         <View style={styles.relationshipHeader}>
-          <Title style={styles.relationshipTitle}>
-            {getRelationshipTypeLabel(item.relationshipType)}
-          </Title>
+          <Title style={styles.relationshipTitle}>{getRelationshipTypeLabel(item.relationshipType)}</Title>
+          {can('members:manage') ? (
+            <View style={styles.actions}>
+              <IconButton
+                icon="pencil"
+                size={18}
+                onPress={() => openForm(item)}
+                accessibilityLabel={i18n.t('common.edit')}
+              />
+              <IconButton
+                icon="delete"
+                size={18}
+                disabled={deletingId === item.id}
+                onPress={() => confirmDelete(item)}
+                accessibilityLabel={i18n.t('common.delete')}
+              />
+            </View>
+          ) : null}
           <Chip
             mode="outlined"
             style={[
@@ -179,9 +300,101 @@ const RelationshipsScreen: React.FC = () => {
 
       <FAB
         icon="plus"
-        onPress={() => Alert.alert('Add Relationship', 'Relationship creation coming soon!')}
+        onPress={() => openForm()}
         style={styles.fab}
+        visible={can('members:manage')}
       />
+
+      <Portal>
+        <Dialog visible={formVisible} onDismiss={closeForm}>
+          <Dialog.Title>
+            {editing ? i18n.t('common.edit') : i18n.t('relationships.addRelationship')}
+          </Dialog.Title>
+          <Dialog.ScrollArea style={styles.dialogScroll}>
+            <ScrollView>
+              <Text style={styles.formLabel}>{i18n.t('relationships.person')}</Text>
+              <Menu
+                visible={openMenu === 'person'}
+                onDismiss={() => setOpenMenu(null)}
+                anchor={
+                  <Button mode="outlined" onPress={() => setOpenMenu('person')}>
+                    {getMemberName(personId ?? 0)}
+                  </Button>
+                }
+              >
+                {members.map(member => (
+                  <Menu.Item
+                    key={member.id}
+                    title={`${member.firstName} ${member.lastName}`}
+                    onPress={() => {
+                      setPersonId(member.id ?? null);
+                      setOpenMenu(null);
+                    }}
+                  />
+                ))}
+              </Menu>
+
+              <Text style={styles.formLabel}>{i18n.t('relationships.relatedPerson')}</Text>
+              <Menu
+                visible={openMenu === 'related'}
+                onDismiss={() => setOpenMenu(null)}
+                anchor={
+                  <Button mode="outlined" onPress={() => setOpenMenu('related')}>
+                    {getMemberName(relatedPersonId ?? 0)}
+                  </Button>
+                }
+              >
+                {members.map(member => (
+                  <Menu.Item
+                    key={member.id}
+                    title={`${member.firstName} ${member.lastName}`}
+                    onPress={() => {
+                      setRelatedPersonId(member.id ?? null);
+                      setOpenMenu(null);
+                    }}
+                  />
+                ))}
+              </Menu>
+
+              <Text style={styles.formLabel}>{i18n.t('relationships.relationshipType')}</Text>
+              <Menu
+                visible={openMenu === 'type'}
+                onDismiss={() => setOpenMenu(null)}
+                anchor={
+                  <Button mode="outlined" onPress={() => setOpenMenu('type')}>
+                    {getRelationshipTypeLabel(relationshipType)}
+                  </Button>
+                }
+              >
+                {relationshipTypes.map(type => (
+                  <Menu.Item
+                    key={type}
+                    title={getRelationshipTypeLabel(type)}
+                    onPress={() => {
+                      setRelationshipType(type);
+                      setOpenMenu(null);
+                    }}
+                  />
+                ))}
+              </Menu>
+
+              <TextInput label="Start date (YYYY-MM-DD)" value={startDate} onChangeText={setStartDate} mode="outlined" style={styles.formInput} />
+              <TextInput label="End date (YYYY-MM-DD)" value={endDate} onChangeText={setEndDate} mode="outlined" style={styles.formInput} />
+              <TextInput label="Notes" value={notes} onChangeText={setNotes} mode="outlined" multiline style={styles.formInput} />
+              <View style={styles.validationRow}>
+                <Text>{i18n.t('relationships.validated')}</Text>
+                <Switch value={isValidated} onValueChange={setIsValidated} />
+              </View>
+            </ScrollView>
+          </Dialog.ScrollArea>
+          <Dialog.Actions>
+            <Button onPress={closeForm}>{i18n.t('common.cancel')}</Button>
+            <Button onPress={() => void saveRelationship()} loading={saving} disabled={saving || members.length < 2}>
+              {i18n.t('common.save')}
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
     </View>
   );
 };
@@ -220,13 +433,15 @@ const styles = StyleSheet.create({
   },
   relationshipHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
   },
   relationshipTitle: {
     fontSize: 18,
     flex: 1,
+  },
+  actions: {
+    flexDirection: 'row',
   },
   validationChip: {
     height: 28,
@@ -301,6 +516,22 @@ const styles = StyleSheet.create({
     margin: 16,
     right: 0,
     bottom: 0,
+  },
+  dialogScroll: {
+    maxHeight: 520,
+  },
+  formLabel: {
+    marginTop: 12,
+    marginBottom: 6,
+  },
+  formInput: {
+    marginTop: 12,
+  },
+  validationRow: {
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
 });
 

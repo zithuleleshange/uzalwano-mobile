@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ScrollView, View, StyleSheet, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, View, StyleSheet } from 'react-native';
 import {
   TextInput,
   Button,
@@ -9,58 +9,122 @@ import {
   ActivityIndicator,
 } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
+import { RouteProp, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FamilyMember, FamilyMembersStackParamList } from '../models/types';
 import { apiService } from '../services/ApiService';
 import i18n from '../i18n/i18n';
+import { isValidIsoDate } from '../utils/dateValidation';
+import { showMessage } from '../utils/alerts';
 
-type NavigationProp = NativeStackNavigationProp<FamilyMembersStackParamList, 'AddFamilyMember'>;
+type NavigationProp = NativeStackNavigationProp<FamilyMembersStackParamList>;
 
 const AddFamilyMemberScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<RouteProp<
+    FamilyMembersStackParamList,
+    'AddFamilyMember' | 'EditFamilyMember'
+  >>();
+  const memberId = route.name === 'EditFamilyMember' ? route.params?.memberId : undefined;
+  const isEditing = memberId !== undefined;
   const [firstName, setFirstName] = useState('');
   const [middleName, setMiddleName] = useState('');
   const [lastName, setLastName] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
+  const [dateOfDeath, setDateOfDeath] = useState('');
   const [gender, setGender] = useState<'MALE' | 'FEMALE' | 'OTHER' | ''>('');
   const [biography, setBiography] = useState('');
+  const [photoUrl, setPhotoUrl] = useState('');
   const [isDeceased, setIsDeceased] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(isEditing);
+
+  useEffect(() => {
+    if (memberId === undefined) return;
+
+    let active = true;
+    apiService.getFamilyMemberById(memberId)
+      .then(member => {
+        if (!active) return;
+        setFirstName(member.firstName);
+        setMiddleName(member.middleName ?? '');
+        setLastName(member.lastName);
+        setDateOfBirth(member.dateOfBirth ?? '');
+        setDateOfDeath(member.dateOfDeath ?? '');
+        setGender(member.gender ?? '');
+        setBiography(member.biography ?? '');
+        setPhotoUrl(member.photoUrl ?? '');
+        setIsDeceased(Boolean(member.isDeceased || member.dateOfDeath));
+      })
+      .catch(error => {
+        console.error('Error loading family member for editing:', error);
+        showMessage(i18n.t('errors.error'), i18n.t('errors.networkError'));
+        navigation.goBack();
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [memberId, navigation]);
 
   const handleSave = async () => {
     if (!firstName.trim() || !lastName.trim()) {
-      Alert.alert(
+      showMessage(
         i18n.t('errors.error'),
         'First name and last name are required.'
       );
       return;
     }
+    if (!isValidIsoDate(dateOfBirth) || !isValidIsoDate(dateOfDeath)) {
+      showMessage(i18n.t('errors.validationError'), 'Enter dates using YYYY-MM-DD.');
+      return;
+    }
 
-    const newMember: Omit<FamilyMember, 'id'> = {
+    const member: Omit<FamilyMember, 'id'> = {
       firstName: firstName.trim(),
       lastName: lastName.trim(),
-      isDeceased,
+      isDeceased: isDeceased || Boolean(dateOfDeath.trim()),
       ...(middleName.trim() ? { middleName: middleName.trim() } : {}),
       ...(dateOfBirth.trim() ? { dateOfBirth: dateOfBirth.trim() } : {}),
+      ...(dateOfDeath.trim() ? { dateOfDeath: dateOfDeath.trim() } : {}),
       ...(gender ? { gender } : {}),
       ...(biography.trim() ? { biography: biography.trim() } : {}),
+      ...(photoUrl.trim() ? { photoUrl: photoUrl.trim() } : {}),
     };
 
     try {
       setSaving(true);
-      await apiService.createFamilyMember(newMember);
+      if (memberId === undefined) {
+        await apiService.createFamilyMember(member);
+      } else {
+        await apiService.updateFamilyMember(memberId, member);
+      }
       navigation.goBack();
     } catch (error) {
-      console.error('Error creating family member:', error);
-      Alert.alert(i18n.t('errors.error'), i18n.t('errors.networkError'));
+      console.error(`Error ${isEditing ? 'updating' : 'creating'} family member:`, error);
+      showMessage(i18n.t('errors.error'), i18n.t('errors.networkError'));
     } finally {
       setSaving(false);
     }
   };
 
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" />
+        <Text style={styles.loadingText}>{i18n.t('common.loading')}</Text>
+      </View>
+    );
+  }
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.heading}>{i18n.t('familyMembers.addMember')}</Text>
+      <Text style={styles.heading}>
+        {i18n.t(isEditing ? 'familyMembers.editMember' : 'familyMembers.addMember')}
+      </Text>
 
       <TextInput
         label={i18n.t('familyMembers.firstName')}
@@ -91,6 +155,17 @@ const AddFamilyMemberScreen: React.FC = () => {
         placeholder="YYYY-MM-DD"
         style={styles.input}
       />
+      <TextInput
+        label={i18n.t('familyMembers.dateOfDeath')}
+        value={dateOfDeath}
+        onChangeText={value => {
+          setDateOfDeath(value);
+          if (value.trim()) setIsDeceased(true);
+        }}
+        mode="outlined"
+        placeholder="YYYY-MM-DD"
+        style={styles.input}
+      />
 
       <View style={styles.section}>
         <Text style={styles.label}>{i18n.t('familyMembers.gender')}</Text>
@@ -112,10 +187,25 @@ const AddFamilyMemberScreen: React.FC = () => {
         numberOfLines={4}
         style={styles.input}
       />
+      <TextInput
+        label="Photo URL"
+        value={photoUrl}
+        onChangeText={setPhotoUrl}
+        mode="outlined"
+        autoCapitalize="none"
+        keyboardType="url"
+        style={styles.input}
+      />
 
       <View style={styles.switchRow}>
-        <Text>{i18n.t('familyMembers.deceased')}</Text>
-        <Switch value={isDeceased} onValueChange={setIsDeceased} />
+        <Text>{i18n.t(isDeceased ? 'familyMembers.deceased' : 'familyMembers.living')}</Text>
+        <Switch
+          value={isDeceased}
+          onValueChange={value => {
+            setIsDeceased(value);
+            if (!value) setDateOfDeath('');
+          }}
+        />
       </View>
 
       <Button
@@ -136,6 +226,14 @@ const styles = StyleSheet.create({
   container: {
     padding: 16,
     backgroundColor: '#fff',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 10,
   },
   heading: {
     fontSize: 22,
