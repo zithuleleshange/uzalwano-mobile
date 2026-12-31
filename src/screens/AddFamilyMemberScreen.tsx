@@ -30,7 +30,10 @@ const AddFamilyMemberScreen: React.FC = () => {
   const [firstName, setFirstName] = useState('');
   const [middleName, setMiddleName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [identityNumber, setIdentityNumber] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
+  const [birthCountry, setBirthCountry] = useState('');
+  const [birthTown, setBirthTown] = useState('');
   const [dateOfDeath, setDateOfDeath] = useState('');
   const [gender, setGender] = useState<'MALE' | 'FEMALE' | 'OTHER' | ''>('');
   const [biography, setBiography] = useState('');
@@ -49,7 +52,10 @@ const AddFamilyMemberScreen: React.FC = () => {
         setFirstName(member.firstName);
         setMiddleName(member.middleName ?? '');
         setLastName(member.lastName);
+        setIdentityNumber(member.identityNumber ?? '');
         setDateOfBirth(member.dateOfBirth ?? '');
+        setBirthCountry(member.birthCountry ?? '');
+        setBirthTown(member.birthTown ?? '');
         setDateOfDeath(member.dateOfDeath ?? '');
         setGender(member.gender ?? '');
         setBiography(member.biography ?? '');
@@ -88,7 +94,10 @@ const AddFamilyMemberScreen: React.FC = () => {
       lastName: lastName.trim(),
       isDeceased: isDeceased || Boolean(dateOfDeath.trim()),
       ...(middleName.trim() ? { middleName: middleName.trim() } : {}),
+      ...(identityNumber.trim() ? { identityNumber: identityNumber.trim() } : {}),
       ...(dateOfBirth.trim() ? { dateOfBirth: dateOfBirth.trim() } : {}),
+      ...(birthCountry.trim() ? { birthCountry: birthCountry.trim() } : {}),
+      ...(birthTown.trim() ? { birthTown: birthTown.trim() } : {}),
       ...(dateOfDeath.trim() ? { dateOfDeath: dateOfDeath.trim() } : {}),
       ...(gender ? { gender } : {}),
       ...(biography.trim() ? { biography: biography.trim() } : {}),
@@ -148,11 +157,36 @@ const AddFamilyMemberScreen: React.FC = () => {
         style={styles.input}
       />
       <TextInput
+        label={i18n.t('familyMembers.identityNumber')}
+        value={identityNumber}
+        onChangeText={setIdentityNumber}
+        mode="outlined"
+        autoCapitalize="characters"
+        maxLength={64}
+        style={styles.input}
+      />
+      <TextInput
         label={i18n.t('familyMembers.dateOfBirth')}
         value={dateOfBirth}
         onChangeText={setDateOfBirth}
         mode="outlined"
         placeholder="YYYY-MM-DD"
+        style={styles.input}
+      />
+      <TextInput
+        label={i18n.t('familyMembers.birthCountry')}
+        value={birthCountry}
+        onChangeText={setBirthCountry}
+        mode="outlined"
+        autoCapitalize="words"
+        style={styles.input}
+      />
+      <TextInput
+        label={i18n.t('familyMembers.birthTown')}
+        value={birthTown}
+        onChangeText={setBirthTown}
+        mode="outlined"
+        autoCapitalize="words"
         style={styles.input}
       />
       <TextInput

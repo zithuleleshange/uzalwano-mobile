@@ -34,9 +34,9 @@ A React Native mobile application for the Uzalo family genealogy system, built w
 3. **Configure API endpoint:**
    Set `EXPO_PUBLIC_API_URL` in `.env` to the backend base URL, preserving any service prefix and omitting the final `/api` route. For example:
    ```env
-   EXPO_PUBLIC_API_URL=https://uzalwano-dev.zee-is.com/uzalwano-service/uzalo
+   EXPO_PUBLIC_API_URL=http://127.0.0.1:8080/uzalo
    ```
-   For a physical phone, use a backend host reachable from the phone, such as your computer's LAN IP or a current tunnel URL. The backend must be running and expose `/api/family-members`.
+   `127.0.0.1` works only on the machine running the backend. For a physical phone, use that machine's LAN IP or a current tunnel URL instead. The backend must be running and expose `/api/family-members`.
 
 4. **Configure Keycloak sign-in:**
    Copy `.env.example` to `.env` and set `EXPO_PUBLIC_OIDC_ISSUER` to the Keycloak realm issuer URL and `EXPO_PUBLIC_OIDC_CLIENT_ID` to the public mobile client ID. Do not add a client secret to the app.

@@ -4,7 +4,10 @@ export interface FamilyMember {
   firstName: string;
   middleName?: string;
   lastName: string;
+  identityNumber?: string;
   dateOfBirth?: string;
+  birthCountry?: string;
+  birthTown?: string;
   dateOfDeath?: string;
   gender?: 'MALE' | 'FEMALE' | 'OTHER';
   isDeceased?: boolean;
@@ -137,7 +140,10 @@ export interface FamilyMemberForm {
   firstName: string;
   middleName: string;
   lastName: string;
+  identityNumber: string;
   dateOfBirth: string;
+  birthCountry: string;
+  birthTown: string;
   dateOfDeath: string;
   gender: string;
   isDeceased: boolean;

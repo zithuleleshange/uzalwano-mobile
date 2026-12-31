@@ -13,7 +13,7 @@ class ApiService {
 
   constructor() {
     this.baseURL = process.env.EXPO_PUBLIC_API_URL?.trim()
-      || 'https://uzalwano-dev.zee-is.com/uzalwano-service/uzalo';
+      || 'http://127.0.0.1:8080/uzalo';
 
     this.api = axios.create({
       baseURL: this.baseURL,

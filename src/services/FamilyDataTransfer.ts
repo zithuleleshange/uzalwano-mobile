@@ -44,7 +44,10 @@ function normalizeArchiveMember(value: unknown): FamilyMember {
     || typeof value.firstName !== 'string'
     || typeof value.lastName !== 'string'
     || !optionalString(value.middleName)
+    || !optionalString(value.identityNumber)
     || !optionalString(value.dateOfBirth)
+    || !optionalString(value.birthCountry)
+    || !optionalString(value.birthTown)
     || !optionalString(value.dateOfDeath)
     || !optionalString(value.biography)
     || !optionalString(value.photoUrl)
@@ -59,7 +62,10 @@ function normalizeArchiveMember(value: unknown): FamilyMember {
     firstName: value.firstName,
     lastName: value.lastName,
     ...(typeof value.middleName === 'string' ? { middleName: value.middleName } : {}),
+    ...(typeof value.identityNumber === 'string' ? { identityNumber: value.identityNumber } : {}),
     ...(typeof value.dateOfBirth === 'string' ? { dateOfBirth: value.dateOfBirth } : {}),
+    ...(typeof value.birthCountry === 'string' ? { birthCountry: value.birthCountry } : {}),
+    ...(typeof value.birthTown === 'string' ? { birthTown: value.birthTown } : {}),
     ...(typeof value.dateOfDeath === 'string' ? { dateOfDeath: value.dateOfDeath } : {}),
     ...(typeof value.biography === 'string' ? { biography: value.biography } : {}),
     ...(typeof value.photoUrl === 'string' ? { photoUrl: value.photoUrl } : {}),
@@ -271,7 +277,10 @@ export async function importFamilyDataArchive(
         firstName: source.firstName,
         lastName: source.lastName,
         ...(source.middleName ? { middleName: source.middleName } : {}),
+        ...(source.identityNumber ? { identityNumber: source.identityNumber } : {}),
         ...(source.dateOfBirth ? { dateOfBirth: source.dateOfBirth } : {}),
+        ...(source.birthCountry ? { birthCountry: source.birthCountry } : {}),
+        ...(source.birthTown ? { birthTown: source.birthTown } : {}),
         ...(source.dateOfDeath ? { dateOfDeath: source.dateOfDeath } : {}),
         ...(source.gender ? { gender: source.gender } : {}),
         ...(source.isDeceased !== undefined ? { isDeceased: source.isDeceased } : {}),

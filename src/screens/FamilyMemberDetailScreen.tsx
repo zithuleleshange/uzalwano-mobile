@@ -95,10 +95,28 @@ const FamilyMemberDetailScreen: React.FC = () => {
           {member.gender ? (
             <Detail label={i18n.t('familyMembers.gender')} value={member.gender} />
           ) : null}
+          {member.identityNumber ? (
+            <Detail
+              label={i18n.t('familyMembers.identityNumber')}
+              value={member.identityNumber}
+            />
+          ) : null}
           {member.dateOfBirth ? (
             <Detail
               label={i18n.t('familyMembers.dateOfBirth')}
               value={new Date(member.dateOfBirth).toLocaleDateString()}
+            />
+          ) : null}
+          {member.birthCountry ? (
+            <Detail
+              label={i18n.t('familyMembers.birthCountry')}
+              value={member.birthCountry}
+            />
+          ) : null}
+          {member.birthTown ? (
+            <Detail
+              label={i18n.t('familyMembers.birthTown')}
+              value={member.birthTown}
             />
           ) : null}
           {member.dateOfDeath ? (
